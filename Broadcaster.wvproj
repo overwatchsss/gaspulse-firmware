@@ -44,6 +44,8 @@
 				"post_script_description": "",
 				"excludeResources": [
 					"${project}/HAL/Profile",
+					"${project}/OTA_Image",
+					"${project}/tests",
 					"${project}/HAL/KEY.c",
 					"${project}/HAL/LED.c",
 					"${project}/StdPeriphDriver/CH59x_pwm.c",
