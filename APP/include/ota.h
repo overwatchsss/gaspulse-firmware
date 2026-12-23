@@ -51,6 +51,9 @@
 #define CMD_IAP_SET_GAS        0x86               // set gas reading
 #define CMD_IAP_SET_THRESHOLD  0x87               // set pulse threshold
 #define CMD_IAP_ENTER_OTA      0x88               // normal-mode request to reboot into OTA
+#define CMD_IAP_CLEAR_COUNTER  0x89               // clear stored raw gas counter
+#define CMD_IAP_SET_COUNTING   0x8A               // pause / resume / toggle counting
+#define CMD_IAP_GET_STATUS     0x8B               // read counting status flags
 
 /* 数据帧长度定义 */
 #define IAP_LEN                247

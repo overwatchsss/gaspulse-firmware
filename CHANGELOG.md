@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0
+
+- 新增 `0x89 CLEAR_COUNTER` 清零设备原始计数（追加 value=0 日志并读回校验），`0x8A SET_COUNTING` 暂停/恢复/切换计数（DataFlash 块 4 持久化），`0x8B GET_STATUS` 查询状态；响应统一为 `[status, flags]`，flags bit0 = 已暂停。
+- 普通模式广播窗口与 OTA 模式通道都接受三条固定 6 字节配置帧（magic 0xA5 0x5A）；普通模式仍拒绝 ERASE/PROGRAM/VERIFY/END。
+- 暂停期间保持采样/基线/广播，仅抑制计数累加与日志保存；进入暂停前先保存未落盘余量。
+- INFO 能力位 byte9 增加 bit4（0x10），协议版本升为 9，byte15 上报暂停标志；版本号 1.7.0。
+- 新增计数器控制帧策略测试与 OTA 校验用例；实际设备需用 MounRiver Studio 重新构建并烧录。
+
 ## 1.6.2
 
 - 修复 OTA 复位前未保存 RAM 中燃气计数余量的问题；共同 `OtaMode_WriteRequest()` 入口现在先调用 `SaveToDataFlashNow()`，再写原 manual/scheduled 请求。

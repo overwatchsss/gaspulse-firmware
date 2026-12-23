@@ -46,7 +46,7 @@ extern "C" {
 #define TCRT5000_THRESHOLD_MIN       20       // lowest threshold the OTA command accepts
 #define TCRT5000_THRESHOLD_MAX       2000     // highest threshold the OTA command accepts
 #define TCRT5000_MIN_THRESHOLD       50       // 采样最小值更新阈值
-#define FW_VERSION_STRING            "1.6.2"  // BTHome text object 0x53
+#define FW_VERSION_STRING            "1.7.0"  // BTHome text object 0x53
 #define OTA_MODE_FLASH_ADDR          0x2000   // DataFlash block for OTA-mode request
 #define OTA_MODE_MAGIC               0xA5
 
@@ -72,6 +72,10 @@ extern uint8_t OtaMode_IsScheduledRequest(void);
 extern uint16_t Broadcaster_GetThreshold(void);
 extern uint8_t Broadcaster_SetThreshold(uint16_t value);
 extern void ReadConfigFromDataFlash(void);
+/* device counter control: clear to zero, pause/resume counting */
+extern uint8_t Broadcaster_ClearGasCounter(void);
+extern uint8_t Broadcaster_SetCountingPaused(uint8_t paused);
+extern uint8_t Broadcaster_IsCountingPaused(void);
 
 /*
  * Task Event Processor for the BLE Broadcaster Application

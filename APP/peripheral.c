@@ -21,6 +21,7 @@
 #include "ota_validation.h"
 #include "ota_crc32.h"
 #include "remote_ota_policy.h"
+#include "counter_control_policy.h"
 #include "scheduled_ota.h"
 #include "OTAprofile.h"
 
@@ -32,6 +33,9 @@ extern uint8_t Broadcaster_SetThreshold(uint16_t value);
 extern void ReadConfigFromDataFlash(void);
 extern void ReadFromDataFlash(void);
 extern void OtaMode_Request(void);
+extern uint8_t Broadcaster_ClearGasCounter(void);
+extern uint8_t Broadcaster_SetCountingPaused(uint8_t paused);
+extern uint8_t Broadcaster_IsCountingPaused(void);
 
 /*********************************************************************
  * MACROS
@@ -704,6 +708,48 @@ void OTA_IAP_CMDErrDeal(void)
     OTA_IAP_SendCMDDealSta(0xfe);
 }
 
+/* Reply [status, counting flags] for counter-control commands. */
+static void OTA_IAP_SendCounterStatus(uint8_t status)
+{
+    uint8_t send_buf[2];
+
+    send_buf[0] = status;
+    send_buf[1] = CounterStatusFlags(Broadcaster_IsCountingPaused());
+    OTA_IAP_SendData(send_buf, 2);
+}
+
+/* Shared handler for 0x89 clear counter, 0x8A set counting and 0x8B status.
+   Used by both the normal-mode window and the OTA-mode command channel. */
+static void CounterControlHandle(const unsigned char *frame, unsigned short len)
+{
+    uint16_t arg;
+    uint8_t next;
+    uint8_t status;
+
+    if(!CounterControlCommandValid(frame, len))
+    {
+        OTA_IAP_CMDErrDeal();
+        return;
+    }
+    arg = CounterControlArg(frame);
+    switch(frame[0])
+    {
+        case CMD_IAP_SET_COUNTING:
+            next = CounterNextPaused(Broadcaster_IsCountingPaused(), arg);
+            status = Broadcaster_SetCountingPaused(next);
+            OTA_IAP_SendCounterStatus(status);
+            break;
+        case CMD_IAP_CLEAR_COUNTER:
+            status = Broadcaster_ClearGasCounter();
+            OTA_IAP_SendCounterStatus(status);
+            break;
+        case CMD_IAP_GET_STATUS:
+        default:
+            OTA_IAP_SendCounterStatus(0);
+            break;
+    }
+}
+
 /*********************************************************************
  * @fn      SwitchImageFlag
  *
@@ -900,8 +946,8 @@ void Rec_OTA_IAP_DataDeal(void)
             send_buf[7] = CHIP_ID&0xFF;
             send_buf[8] = (CHIP_ID>>8)&0xFF;
             /* caps: bit0 = PROGRAM splits at 256-byte pages (fw >= 1.2.9) */
-            send_buf[9] = 0x0D; /* bit0 page split, bit1 CRC32, bit2 reserved, bit3 set-threshold */
-            send_buf[10] = 8;   /* OTA protocol version: fast table-driven CRC32 */
+            send_buf[9] = 0x1D; /* bit0 page split, bit2 reserved, bit3 set-threshold, bit4 counter control */
+            send_buf[10] = 9;   /* OTA protocol version: counter clear / counting pause */
             GPIOA_ModeCfg(GPIO_Pin_9, GPIO_ModeIN_Floating);
             sample_battery_voltage();
             send_buf[11] = (uint8_t)(Broadcaster_GetBatteryMv() & 0xFF);
@@ -909,6 +955,8 @@ void Rec_OTA_IAP_DataDeal(void)
             /* current pulse threshold (fw >= 1.4.1) */
             send_buf[13] = (uint8_t)(Broadcaster_GetThreshold() & 0xFF);
             send_buf[14] = (uint8_t)((Broadcaster_GetThreshold() >> 8) & 0xFF);
+            /* counting flags (fw >= 1.7.0): bit0 = counting paused */
+            send_buf[15] = CounterStatusFlags(Broadcaster_IsCountingPaused());
             /* 有需要再增加 */
 
             /* 发送信息 */
@@ -946,6 +994,14 @@ void Rec_OTA_IAP_DataDeal(void)
             }
             status = Broadcaster_SetThreshold(value);
             OTA_IAP_SendCMDDealSta(status);
+            break;
+        }
+        /* counter control: clear counter / pause-resume counting / status */
+        case CMD_IAP_CLEAR_COUNTER:
+        case CMD_IAP_SET_COUNTING:
+        case CMD_IAP_GET_STATUS:
+        {
+            CounterControlHandle(iap_rec_data.other.buf, 6);
             break;
         }
         default:
@@ -988,20 +1044,24 @@ void OTA_IAPWriteData(unsigned char index, unsigned char *p_data, unsigned char 
 
     if(s_bNormalMode)
     {
-        if(!OTA_RemoteEnterFrameValid(p_data, w_len))
+        if(OTA_RemoteEnterFrameValid(p_data, w_len))
         {
-            OTA_IAP_CMDErrDeal();
+            OTA_IAP_SendCMDDealSta(0);
+            if(RemoteOtaControlRequestReset(&s_remoteOta))
+            {
+                OtaMode_Request();
+                tmos_stop_task(Peripheral_TaskID, OTA_REMOTE_TIMEOUT_EVT);
+                tmos_start_task(Peripheral_TaskID, OTA_REMOTE_RESET_EVT,
+                                REMOTE_OTA_RESET_DELAY_TICKS);
+            }
             return;
         }
-
-        OTA_IAP_SendCMDDealSta(0);
-        if(RemoteOtaControlRequestReset(&s_remoteOta))
+        if(CounterControlCommandValid(p_data, w_len))
         {
-            OtaMode_Request();
-            tmos_stop_task(Peripheral_TaskID, OTA_REMOTE_TIMEOUT_EVT);
-            tmos_start_task(Peripheral_TaskID, OTA_REMOTE_RESET_EVT,
-                            REMOTE_OTA_RESET_DELAY_TICKS);
+            CounterControlHandle(p_data, w_len);
+            return;
         }
+        OTA_IAP_CMDErrDeal();
         return;
     }
 

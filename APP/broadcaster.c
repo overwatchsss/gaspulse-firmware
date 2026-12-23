@@ -9,6 +9,7 @@
 #include "threshold_policy.h"
 #include "threshold_key_policy.h"
 #include "bthome_threshold.h"
+#include "counter_control_policy.h"
 
 /* 按键中断标志 */
 #define KEY_IRQ_B                 0x01
@@ -33,6 +34,10 @@
 #define TCRT_CONFIG_MAGIC         0x54435231UL  /* "TCR1" */
 #define TCRT_CONFIG_ADDR          0x3000        /* DataFlash block 3 */
 
+/* Counting pause state, persisted in DataFlash block 4 (fw >= 1.7.0) */
+#define COUNTER_CONFIG_MAGIC      0x434E5431UL  /* "CNT1" */
+#define COUNTER_CONFIG_ADDR       0x4000        /* DataFlash block 4 */
+
 typedef struct
 {
     uint32_t magic;
@@ -49,6 +54,14 @@ typedef struct
     uint32_t crc;          /* low 16 bits = CRC16 over the first 8 bytes */
 } tcrt_config_t;
 
+typedef struct
+{
+    uint32_t magic;
+    uint16_t paused;
+    uint16_t reserved;
+    uint32_t crc;          /* low 16 bits = CRC16 over the first 8 bytes */
+} counter_config_t;
+
 static uint8_t Broadcaster_TaskID;
 
 static uint32_t s_u32ScheduledOtaMinutes = 0;
@@ -60,6 +73,7 @@ static uint8_t s_bTcrt5000Use = FALSE;    // 是否已建立反射基准
 static uint16_t s_u16Tcrt5000Min = 4095;  // 反射差分最小值
 static uint16_t s_u16Tcrt5000 = 0;
 static uint16_t s_u16TcrtThreshold = TCRT5000_THRESHOLD_DEFAULT; /* runtime pulse threshold */
+static uint8_t s_bCountingPaused = FALSE; /* pause counting, persisted in block 4 */
 static uint8_t s_bKeyPBlocked = FALSE;    // P键上电已拉低，释放前忽略
 static uint8_t s_bKeyNBlocked = FALSE;    // N键上电已拉低，释放前忽略
 
@@ -401,10 +415,31 @@ static uint8_t read_tcrt_config(tcrt_config_t *cfg)
     return TRUE;
 }
 
-/* Load the stored pulse threshold (DataFlash block 3), fall back to default */
+static uint8_t read_counter_config(counter_config_t *cfg)
+{
+    EEPROM_READ(COUNTER_CONFIG_ADDR, (uint8_t *)cfg, sizeof(counter_config_t));
+
+    if(cfg->magic != COUNTER_CONFIG_MAGIC)
+    {
+        return FALSE;
+    }
+    if(cfg->crc != (uint32_t)crc16_ccitt((const uint8_t *)cfg, 8))
+    {
+        return FALSE;
+    }
+    if(cfg->paused > 1)
+    {
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/* Load the stored pulse threshold (DataFlash block 3) and counting pause
+   state (DataFlash block 4), falling back to defaults. */
 void ReadConfigFromDataFlash(void)
 {
     tcrt_config_t cfg;
+    counter_config_t counter_cfg;
 
     if(read_tcrt_config(&cfg))
     {
@@ -413,6 +448,15 @@ void ReadConfigFromDataFlash(void)
     else
     {
         s_u16TcrtThreshold = TCRT5000_THRESHOLD_DEFAULT;
+    }
+
+    if(read_counter_config(&counter_cfg))
+    {
+        s_bCountingPaused = (uint8_t)(counter_cfg.paused ? 1 : 0);
+    }
+    else
+    {
+        s_bCountingPaused = FALSE;
     }
 }
 
@@ -447,6 +491,61 @@ uint8_t Broadcaster_SetThreshold(uint16_t value)
     }
     s_u16TcrtThreshold = value;
     return 0;
+}
+
+uint8_t Broadcaster_IsCountingPaused(void)
+{
+    return s_bCountingPaused;
+}
+
+/* Persist the pause/resume state and apply it immediately.
+   Returns 0 on success, 0xFE on invalid value, 0xFF on verify failure. */
+uint8_t Broadcaster_SetCountingPaused(uint8_t paused)
+{
+    counter_config_t cfg;
+    counter_config_t check;
+    uint8_t was_paused;
+
+    if(paused > 1)
+    {
+        return 0xFE;
+    }
+    was_paused = s_bCountingPaused;
+
+    cfg.magic = COUNTER_CONFIG_MAGIC;
+    cfg.paused = paused ? 1 : 0;
+    cfg.reserved = 0;
+    cfg.crc = (uint32_t)crc16_ccitt((const uint8_t *)&cfg, 8);
+
+    EEPROM_ERASE(COUNTER_CONFIG_ADDR, EEPROM_BLOCK_SIZE);
+    EEPROM_WRITE(COUNTER_CONFIG_ADDR, (uint8_t *)&cfg, sizeof(counter_config_t));
+
+    if(!read_counter_config(&check) || (check.paused != cfg.paused))
+    {
+        return 0xFF;
+    }
+    s_bCountingPaused = cfg.paused;
+    if(s_bCountingPaused && !was_paused)
+    {
+        /* keep the last partial count before sampling stops */
+        SaveToDataFlashNow();
+    }
+    return 0;
+}
+
+/* Clear the device raw counter to zero and persist it as a new log record.
+   Returns 0 on success, 0xFF if the log write could not be verified. */
+uint8_t Broadcaster_ClearGasCounter(void)
+{
+    s_u32GasMeter = 0;
+    s_ucBroadcasterCnt = 5;
+    if(gas_store_append(0) == 0)
+    {
+        s_u16SaveRetryDelay = 0;
+        return 0;
+    }
+    s_u16SaveRetryDelay = 50;
+    return 0xFF;
 }
 
 
@@ -555,14 +654,17 @@ void sample_tcrt5000_voltage()
         {//检测到反射位置
             if(s_bTcrt5000Use == TRUE)
             {
-                s_u32GasMeter += 10;
-                if(gas_delta(s_u32GasMeter, s_u32LastSaved) >= GAS_METER_SAVE_STEP)
+                if(CounterCountingAllowed(s_bCountingPaused))
                 {
-                    SaveToDataFlash();
+                    s_u32GasMeter += 10;
+                    if(gas_delta(s_u32GasMeter, s_u32LastSaved) >= GAS_METER_SAVE_STEP)
+                    {
+                        SaveToDataFlash();
+                    }
+                    s_ucBroadcasterCnt = 5;   // 只有确认到有效脉冲才触发广播
                 }
                 s_u16Tcrt5000Min = s_u16Tcrt5000;
                 s_bTcrt5000Use = FALSE;
-                s_ucBroadcasterCnt = 5;   // 只有确认到有效脉冲才触发广播
             }
         }
         if(s_u16Tcrt5000Min < 4095)

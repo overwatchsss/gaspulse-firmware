@@ -23,6 +23,9 @@ static void test_command_frames(void)
     CHECK(OTA_CommandFrameValid(CMD_IAP_CRC32, 2, 0));
     CHECK(OTA_CommandFrameValid(CMD_IAP_SET_GAS, 8, 0));
     CHECK(OTA_CommandFrameValid(CMD_IAP_SET_THRESHOLD, 6, 0));
+    CHECK(OTA_CommandFrameValid(CMD_IAP_CLEAR_COUNTER, 6, 0));
+    CHECK(OTA_CommandFrameValid(CMD_IAP_SET_COUNTING, 6, 0));
+    CHECK(OTA_CommandFrameValid(CMD_IAP_GET_STATUS, 6, 0));
 
     CHECK(!OTA_CommandFrameValid(CMD_IAP_PROM, 0, 0));
     CHECK(!OTA_CommandFrameValid(CMD_IAP_PROM, 3, 0));
@@ -34,6 +37,9 @@ static void test_command_frames(void)
     CHECK(!OTA_CommandFrameValid(CMD_IAP_INFO, 2, 1));
     CHECK(!OTA_CommandFrameValid(CMD_IAP_SET_GAS, 6, 0));
     CHECK(!OTA_CommandFrameValid(CMD_IAP_SET_THRESHOLD, 8, 0));
+    CHECK(!OTA_CommandFrameValid(CMD_IAP_CLEAR_COUNTER, 2, 0));
+    CHECK(!OTA_CommandFrameValid(CMD_IAP_SET_COUNTING, 7, 0));
+    CHECK(!OTA_CommandFrameValid(CMD_IAP_GET_STATUS, 6, 1));
     CHECK(!OTA_CommandFrameValid(0x7F, 2, 0));
 }
 
