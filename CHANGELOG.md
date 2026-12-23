@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+- 新增 `0x8C DECREMENT_COUNTER`：设备原始计数减 10（0.01 m³，下限 0）并通过 DataFlash 日志持久化、补发广播；普通广播窗口与 OTA 模式通道都接受固定帧 `8C 00 00 00 A5 5A`，响应 `[status, flags]`。
+- INFO 协议版本升至 10（能力位保持 `0x1D`），版本号 1.8.0；配套 HA 集成 0.10.3 的「设备计数减0.01立方米」按钮。
+- 新增 0x8C 帧策略与 OTA 校验用例；MounRiver Studio 工具链编译通过并重新生成 OTA 镜像。
+
 ## 1.7.0
 
 - 新增 `0x89 CLEAR_COUNTER` 清零设备原始计数（追加 value=0 日志并读回校验），`0x8A SET_COUNTING` 暂停/恢复/切换计数（DataFlash 块 4 持久化），`0x8B GET_STATUS` 查询状态；响应统一为 `[status, flags]`，flags bit0 = 已暂停。

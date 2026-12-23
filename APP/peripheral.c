@@ -34,6 +34,7 @@ extern void ReadConfigFromDataFlash(void);
 extern void ReadFromDataFlash(void);
 extern void OtaMode_Request(void);
 extern uint8_t Broadcaster_ClearGasCounter(void);
+extern uint8_t Broadcaster_DecrementGasCounter(void);
 extern uint8_t Broadcaster_SetCountingPaused(uint8_t paused);
 extern uint8_t Broadcaster_IsCountingPaused(void);
 
@@ -743,6 +744,10 @@ static void CounterControlHandle(const unsigned char *frame, unsigned short len)
             status = Broadcaster_ClearGasCounter();
             OTA_IAP_SendCounterStatus(status);
             break;
+        case CMD_IAP_DECREMENT_COUNTER:
+            status = Broadcaster_DecrementGasCounter();
+            OTA_IAP_SendCounterStatus(status);
+            break;
         case CMD_IAP_GET_STATUS:
         default:
             OTA_IAP_SendCounterStatus(0);
@@ -947,7 +952,7 @@ void Rec_OTA_IAP_DataDeal(void)
             send_buf[8] = (CHIP_ID>>8)&0xFF;
             /* caps: bit0 = PROGRAM splits at 256-byte pages (fw >= 1.2.9) */
             send_buf[9] = 0x1D; /* bit0 page split, bit2 reserved, bit3 set-threshold, bit4 counter control */
-            send_buf[10] = 9;   /* OTA protocol version: counter clear / counting pause */
+            send_buf[10] = 10;  /* OTA protocol version: counter decrement command */
             GPIOA_ModeCfg(GPIO_Pin_9, GPIO_ModeIN_Floating);
             sample_battery_voltage();
             send_buf[11] = (uint8_t)(Broadcaster_GetBatteryMv() & 0xFF);
@@ -1000,6 +1005,7 @@ void Rec_OTA_IAP_DataDeal(void)
         case CMD_IAP_CLEAR_COUNTER:
         case CMD_IAP_SET_COUNTING:
         case CMD_IAP_GET_STATUS:
+        case CMD_IAP_DECREMENT_COUNTER:
         {
             CounterControlHandle(iap_rec_data.other.buf, 6);
             break;

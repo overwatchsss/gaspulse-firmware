@@ -35,6 +35,7 @@ static inline int CounterControlCommandValid(const uint8_t *frame, uint16_t len)
             return CounterControlArg(frame) <= COUNTING_ACTION_TOGGLE;
         case CMD_IAP_CLEAR_COUNTER:
         case CMD_IAP_GET_STATUS:
+        case CMD_IAP_DECREMENT_COUNTER:
             return CounterControlArg(frame) == 0;
         default:
             return 0;

@@ -29,6 +29,7 @@ static inline int OTA_CommandFrameValid(uint8_t cmd, uint16_t frame_len, uint8_t
         case CMD_IAP_SET_COUNTING:
         case CMD_IAP_CLEAR_COUNTER:
         case CMD_IAP_GET_STATUS:
+        case CMD_IAP_DECREMENT_COUNTER:
             return frame_len == 6 && data_len == 0;
         default:
             return 0;

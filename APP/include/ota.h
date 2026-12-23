@@ -54,6 +54,7 @@
 #define CMD_IAP_CLEAR_COUNTER  0x89               // clear stored raw gas counter
 #define CMD_IAP_SET_COUNTING   0x8A               // pause / resume / toggle counting
 #define CMD_IAP_GET_STATUS     0x8B               // read counting status flags
+#define CMD_IAP_DECREMENT_COUNTER 0x8C            // subtract 0.01 m3 from raw counter
 
 /* 数据帧长度定义 */
 #define IAP_LEN                247

@@ -21,17 +21,20 @@ static void test_frames(void)
     uint8_t pause_frame[6] = {CMD_IAP_SET_COUNTING, 0, COUNTING_ACTION_PAUSE, 0, 0xA5, 0x5A};
     uint8_t toggle_frame[6] = {CMD_IAP_SET_COUNTING, 0, COUNTING_ACTION_TOGGLE, 0, 0xA5, 0x5A};
     uint8_t status_frame[6] = {CMD_IAP_GET_STATUS, 0, 0, 0, 0xA5, 0x5A};
+    uint8_t decrement_frame[6] = {CMD_IAP_DECREMENT_COUNTER, 0, 0, 0, 0xA5, 0x5A};
     uint8_t bad[6];
 
     CHECK(CounterControlCommandValid(clear_frame, 6));
     CHECK(CounterControlCommandValid(pause_frame, 6));
     CHECK(CounterControlCommandValid(toggle_frame, 6));
     CHECK(CounterControlCommandValid(status_frame, 6));
+    CHECK(CounterControlCommandValid(decrement_frame, 6));
 
     /* OTA-mode frame validation accepts the same six-byte commands. */
     CHECK(OTA_CommandFrameValid(CMD_IAP_CLEAR_COUNTER, 6, 0));
     CHECK(OTA_CommandFrameValid(CMD_IAP_SET_COUNTING, 6, 0));
     CHECK(OTA_CommandFrameValid(CMD_IAP_GET_STATUS, 6, 0));
+    CHECK(OTA_CommandFrameValid(CMD_IAP_DECREMENT_COUNTER, 6, 0));
     CHECK(!OTA_CommandFrameValid(CMD_IAP_CLEAR_COUNTER, 2, 0));
     CHECK(!OTA_CommandFrameValid(CMD_IAP_SET_COUNTING, 8, 0));
     CHECK(!OTA_CommandFrameValid(CMD_IAP_GET_STATUS, 6, 1));
@@ -58,6 +61,10 @@ static void test_frames(void)
     CHECK(!CounterControlCommandValid(bad, 6));
 
     memcpy(bad, clear_frame, 6);
+    bad[2] = 1;
+    CHECK(!CounterControlCommandValid(bad, 6));
+
+    memcpy(bad, decrement_frame, 6);
     bad[2] = 1;
     CHECK(!CounterControlCommandValid(bad, 6));
 

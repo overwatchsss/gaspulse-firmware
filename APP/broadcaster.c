@@ -548,6 +548,22 @@ uint8_t Broadcaster_ClearGasCounter(void)
     return 0xFF;
 }
 
+/* Subtract one pulse (0.01 m3 = 10 units) from the device raw counter,
+   floor at zero, persist and trigger a fresh broadcast. */
+uint8_t Broadcaster_DecrementGasCounter(void)
+{
+    uint32_t next = (s_u32GasMeter >= 10) ? (s_u32GasMeter - 10) : 0;
+    s_u32GasMeter = next;
+    s_ucBroadcasterCnt = 5;
+    if(gas_store_append(next) == 0)
+    {
+        s_u16SaveRetryDelay = 0;
+        return 0;
+    }
+    s_u16SaveRetryDelay = 50;
+    return 0xFF;
+}
+
 
 // 电池电压采样
 void sample_battery_voltage()
