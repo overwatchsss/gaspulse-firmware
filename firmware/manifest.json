@@ -1,9 +1,9 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "file": "ch592_ota.bin",
   "size": 157360,
-  "crc32": "0x973E7875",
-  "sha256": "122716b31d23938b30af076e976c809e9c1ea29ceef2b50a3a1a8bb18f7e3936",
-  "built": "2026-12-23T08:32:33+00:00",
-  "notes": "1.8.0: 新增 0x8C DECREMENT_COUNTER，设备原始计数减 0.01 m³ 并持久化；配套 HA 0.10.3 递减按钮与今日/本月统计。"
+  "crc32": "0x11E295EC",
+  "sha256": "5ead57ed76d065c886a1c6f83ab143ff662a3b38a7345bc58d205a9ba9a7bd40",
+  "built": "2026-12-24T03:02:53+00:00",
+  "notes": "1.9.0: BLE 发射功率由 0 dBm 提高到 +4 dBm（BLE_TX_POWER=LL_TX_POWEER_4_DBM），提升广播与连接余量；其余采样、计数、DataFlash 与 OTA 协议不变。"
 }
