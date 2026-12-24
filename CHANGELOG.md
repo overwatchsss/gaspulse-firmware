@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+
+- 提高 BLE 发射功率：`HAL/include/CONFIG.h` 的默认 `BLE_TX_POWER` 从 `LL_TX_POWEER_0_DBM`（0 dBm）改为 `LL_TX_POWEER_4_DBM`（+4 dBm），`HAL/MCU.c` 在 `BLE_LibInit` 时写入 `cfg.TxPower` 生效；固件已启用 DC-DC，典型发射电流约 3.5 mA → 8 mA（仅发射瞬间）。
+- 版本号 1.9.0（BTHome `0x53`）；采样、计数、BTHome 对象、DataFlash、普通/OTA 协议（仍为 10）与 IAP 均未改。
+- MounRiver Studio 工具链编译通过并重新生成 OTA 镜像与 manifest。
+
 ## 1.8.0
 
 - 新增 `0x8C DECREMENT_COUNTER`：设备原始计数减 10（0.01 m³，下限 0）并通过 DataFlash 日志持久化、补发广播；普通广播窗口与 OTA 模式通道都接受固定帧 `8C 00 00 00 A5 5A`，响应 `[status, flags]`。

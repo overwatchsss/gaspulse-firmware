@@ -64,7 +64,7 @@
  BLE_BUFF_MAX_LEN                           - 单个连接最大包长度( 默认:27 (ATT_MTU=23)，取值范围[27~516] )
  BLE_BUFF_NUM                               - 控制器缓存的包数量( 默认:5 )
  BLE_TX_NUM_EVENT                           - 单个连接事件最多可以发多少个数据包( 默认:1 )
- BLE_TX_POWER                               - 发射功率( 默认:LL_TX_POWEER_0_DBM (0dBm) )
+ BLE_TX_POWER                               - 发射功率( 默认:LL_TX_POWEER_4_DBM (4dBm)，1.9.0 起 )
  
  【MULTICONN】
  PERIPHERAL_MAX_CONNECTION                  - 最多可同时做多少从机角色( 默认:1 )
@@ -136,7 +136,7 @@
 #define BLE_TX_NUM_EVENT                    1
 #endif
 #ifndef BLE_TX_POWER
-#define BLE_TX_POWER                        LL_TX_POWEER_0_DBM
+#define BLE_TX_POWER                        LL_TX_POWEER_4_DBM
 #endif
 #ifndef PERIPHERAL_MAX_CONNECTION
 #define PERIPHERAL_MAX_CONNECTION           1
